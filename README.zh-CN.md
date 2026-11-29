@@ -33,6 +33,7 @@ OpenBlink 由多个协同工作的代码仓库组成：
 - **[openblink](https://github.com/OpenBlink/openblink)** — 核心固件（本仓库）
 - **[openblink-vscode-extension](https://github.com/OpenBlink/openblink-vscode-extension)** — 用于 Ruby 代码编辑和通过 BLE 进行无线 Blink 的 VSCode 扩展
 - **[openblink-webide](https://github.com/OpenBlink/openblink-webide)** — 基于浏览器的 Web IDE
+- **[openblink-cli](https://github.com/OpenBlink/openblink-cli)** — OpenBlink 命令行工具
 
 ## 理念与目标
 

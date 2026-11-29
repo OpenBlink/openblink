@@ -33,6 +33,7 @@ OpenBlink is developed as a family of repositories that work together:
 - **[openblink](https://github.com/OpenBlink/openblink)** — Core firmware (this repository)
 - **[openblink-vscode-extension](https://github.com/OpenBlink/openblink-vscode-extension)** — VSCode extension for Ruby code editing and wireless Blink via BLE
 - **[openblink-webide](https://github.com/OpenBlink/openblink-webide)** — Browser-based Web IDE for OpenBlink
+- **[openblink-cli](https://github.com/OpenBlink/openblink-cli)** — Command-line tools for OpenBlink
 
 ## Philosophy & Goals
 

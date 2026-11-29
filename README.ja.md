@@ -33,6 +33,7 @@ OpenBlink は連携する複数のリポジトリで構成されています：
 - **[openblink](https://github.com/OpenBlink/openblink)** — コアファームウェア（本リポジトリ）
 - **[openblink-vscode-extension](https://github.com/OpenBlink/openblink-vscode-extension)** — Ruby コード編集と BLE 経由のワイヤレス Blink を行う VSCode 拡張機能
 - **[openblink-webide](https://github.com/OpenBlink/openblink-webide)** — ブラウザベースの Web IDE
+- **[openblink-cli](https://github.com/OpenBlink/openblink-cli)** — OpenBlink のコマンドラインツール
 
 ## 思想とゴール
 
