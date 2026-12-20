@@ -20,7 +20,12 @@ def check_release(tag, publishing):
     if publishing:
         if (ROOT / ".github/release-status").read_text().strip() != "ready":
             raise SystemExit("Release held until the fixed mruby/c dependencies are available")
-        floor = re.findall(r'^  openblink/mrubyc-esp32: "\^(' + SEMVER + r')"$', manifest, re.M)
+        floor = re.findall(
+            r'^  openblink/mrubyc-esp32:\n    version: "\^(' + SEMVER
+            + r')"\n    registry_url: "https://components\.espressif\.com"$',
+            manifest,
+            re.M,
+        )
         if len(floor) != 1 or tuple(map(int, floor[0].split("."))) <= (4, 0, 0):
             raise SystemExit("Release requires a fixed production mrubyc-esp32 dependency floor")
     return version

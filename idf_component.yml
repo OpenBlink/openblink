@@ -8,7 +8,9 @@ license: "BSD-3-Clause"
 targets: [esp32, esp32s3]
 dependencies:
   idf: ">=5.5"
-  openblink/mrubyc-esp32: "^4.0.0"
+  openblink/mrubyc-esp32:
+    version: "^4.0.0"
+    registry_url: "https://components.espressif.com"
 files:
   exclude: ["**/*"]
   include:

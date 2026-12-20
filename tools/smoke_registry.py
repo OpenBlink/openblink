@@ -38,7 +38,7 @@ def main():
     component = f"{args.namespace}/openblink"
     yaml = YAML(typ="safe")
     source_manifest = yaml.load(ROOT / "idf_component.yml")
-    floor = source_manifest["dependencies"][VM].removeprefix("^")
+    floor = source_manifest["dependencies"][VM]["version"].removeprefix("^")
     with TemporaryDirectory() as working_dir:
         project = Path(working_dir) / "consumer"
         shutil.copytree(ROOT / "samples/esp-idf", project)
