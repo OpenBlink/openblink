@@ -1,0 +1,7 @@
+if(CONFIG_OPENBLINK)
+  include(../cmake/core_sources.cmake)
+  zephyr_library()
+  zephyr_library_sources(${openblink_sources})
+  zephyr_include_directories(${openblink_root}/include)
+  zephyr_library_link_libraries(MRUBYC_API)
+endif()

@@ -1,0 +1,5 @@
+config OPENBLINK
+	bool "OpenBlink core"
+	depends on MRUBYC && MRUBYC_SCHEDULER_EXIT
+	help
+	  Enable the portable Blink protocol, slot manager and VM owner.

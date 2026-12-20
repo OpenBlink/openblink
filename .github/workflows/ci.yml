@@ -22,3 +22,53 @@ jobs:
           cmake -S tests/host -B build/host
           cmake --build build/host
           ctest --test-dir build/host --output-on-failure
+
+  zephyr-vm:
+    name: Zephyr LTS VM lifecycle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: workspace/openblink
+          persist-credentials: false
+      - name: Install simulator dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-multilib g++-multilib device-tree-compiler gperf ninja-build
+          python3 -m venv "$RUNNER_TEMP/west-venv"
+          "$RUNNER_TEMP/west-venv/bin/pip" install west==1.5.0
+          echo "$RUNNER_TEMP/west-venv/bin" >> "$GITHUB_PATH"
+      - name: Set up pinned west workspace
+        working-directory: workspace
+        run: |
+          west init -l --mf tests/sdk/west.yml openblink
+          west update --fetch=smart --narrow
+          pip install -r mrubyc-zephyr/.github/requirements.txt
+      - name: Build and run native simulator
+        working-directory: workspace
+        env:
+          ZEPHYR_TOOLCHAIN_VARIANT: host
+        run: |
+          west build -b native_sim openblink/tests/sdk/zephyr -d build/native
+          timeout 30 build/native/zephyr/zephyr.exe
+
+  esp-vm:
+    name: ESP-IDF VM build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: OpenBlink/mrubyc-esp32
+          ref: 192490e1730ab5cbf7373e28bf7df55386404c07
+          path: .vm-deps/mrubyc-esp32
+          persist-credentials: false
+      - name: Build ESP32 fixture
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work \
+            espressif/idf:v5.5.7@sha256:aa17bee083eb2dddc80b9e42303da1b37c2339cec539fcb38ebf32c5c3e5cafe \
+            idf.py -C tests/sdk/esp-idf -B /tmp/openblink-esp32 -DIDF_TARGET=esp32 build

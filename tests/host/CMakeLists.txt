@@ -20,3 +20,12 @@ if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
   target_compile_options(slot_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 add_test(NAME blink_slots COMMAND slot_test)
+
+add_executable(vm_reload_test vm_reload_test.c)
+set_target_properties(vm_reload_test PROPERTIES
+  C_STANDARD 99 C_STANDARD_REQUIRED YES C_EXTENSIONS NO)
+target_include_directories(vm_reload_test PRIVATE ../../src)
+if(CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(vm_reload_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+add_test(NAME blink_vm_reload COMMAND vm_reload_test)

@@ -1,0 +1,6 @@
+name: openblink
+build:
+  cmake: zephyr
+  kconfig: zephyr/Kconfig
+  depends:
+    - mrubyc
