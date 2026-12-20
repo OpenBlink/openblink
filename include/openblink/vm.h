@@ -47,7 +47,9 @@ void openblink_vm_deinit(void);
 
 /* Sole VM owner task; use the same owner task/CPU for every invocation.
  * Runs one full generation. On RELOAD call again, otherwise wait for a
- * request (or shutdown); ERROR means the generation could not run cleanly.
+ * request (or shutdown). Missing slots without defaults are allowed;
+ * other slot load failures without a usable fallback prevent the
+ * generation from running and return ERROR unless a reload is pending.
  * Do not restart after REBOOTING. Do not use the mruby/c runtime elsewhere.
  */
 enum openblink_vm_result openblink_vm_run(void);

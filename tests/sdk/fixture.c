@@ -17,24 +17,29 @@
   } \
 } while (0)
 
-enum { STOP_TIMEOUT = 200, WAIT_LIMIT = 4000 };
+enum { STOP_TIMEOUT = 200, WAIT_LIMIT = 4000, SLOT_TEST_GENERATIONS = 2 };
 static uint8_t staging[sizeof(fixture_bytecode)], images[2][sizeof(fixture_bytecode)];
 static _Alignas(8) uint8_t heap[48 * 1024];
 static unsigned registrations, prints, reboots, locks, unlocks;
 static bool owner_done, release_lock;
 static mrbc_tcb *extra_task;
+static enum { SLOTS_EMPTY, SLOT_READ_FAILURE, SLOTS_WITH_DEFAULTS } slot_fixture;
 
-static enum openblink_status not_found(void *user, uint32_t id, size_t *size)
+static enum openblink_status storage_length(void *user, uint32_t id, size_t *size)
 {
-  (void)user; (void)id; (void)size;
+  (void)user;
+  if (slot_fixture == SLOT_READ_FAILURE && id == 1) {
+    *size = sizeof(fixture_bytecode);
+    return OPENBLINK_OK;
+  }
   return OPENBLINK_NOT_FOUND;
 }
 
-static enum openblink_status no_read(void *user, uint32_t id, uint8_t *data,
-                                     size_t capacity, size_t *size)
+static enum openblink_status storage_read(void *user, uint32_t id, uint8_t *data,
+                                          size_t capacity, size_t *size)
 {
   (void)user; (void)id; (void)data; (void)capacity; (void)size;
-  return OPENBLINK_NOT_FOUND;
+  return OPENBLINK_IO_ERROR;
 }
 
 static enum openblink_status no_write(void *user, uint32_t id, const uint8_t *data,
@@ -54,6 +59,9 @@ static enum openblink_status get_default(void *user, uint8_t slot,
                                          const uint8_t **bytes, size_t *length)
 {
   (void)user; (void)slot;
+  if (slot_fixture != SLOTS_WITH_DEFAULTS) {
+    return OPENBLINK_NOT_FOUND;
+  }
   *bytes = fixture_bytecode;
   *length = sizeof(fixture_bytecode);
   return OPENBLINK_OK;
@@ -127,6 +135,9 @@ static void probe_release(mrbc_vm *vm, mrbc_value v[], int argc)
 
 static enum openblink_status register_api(void *user)
 {
+  if (slot_fixture != SLOTS_WITH_DEFAULTS) {
+    return OPENBLINK_OK;
+  }
   mrbc_class *probe = mrbc_define_class(NULL, "Probe", NULL);
   CHECK(probe);
   mrbc_define_method(NULL, probe, "done", probe_done);
@@ -145,6 +156,10 @@ static enum openblink_status register_api(void *user)
 
 void fixture_owner(void)
 {
+  CHECK(openblink_vm_run() == OPENBLINK_VM_IDLE);
+  slot_fixture = SLOT_READ_FAILURE;
+  CHECK(openblink_vm_run() == OPENBLINK_VM_ERROR);
+  slot_fixture = SLOTS_WITH_DEFAULTS;
   CHECK(openblink_vm_run() == OPENBLINK_VM_RELOAD);
   CHECK(openblink_vm_run() == OPENBLINK_VM_RELOAD);
   CHECK(openblink_vm_run() == OPENBLINK_VM_REBOOTING);
@@ -174,7 +189,7 @@ static void wait_ready(unsigned generation, unsigned expected_prints)
 void fixture_run(void)
 {
   const struct openblink_port_ops ops = {
-    .storage_length = not_found, .storage_read = no_read, .storage_write = no_write,
+    .storage_length = storage_length, .storage_read = storage_read, .storage_write = no_write,
     .storage_delete = no_delete, .default_bytecode = get_default, .send_response = response,
     .lock = lock, .unlock = unlock, .reboot = reboot,
     .console_sink = console, .register_api = register_api,
@@ -194,15 +209,16 @@ void fixture_run(void)
   fixture_start();
   for (unsigned generation = 1; generation <= 3; generation++) {
     wait_ready(generation, generation == 3 ? 3 : 2);
-    CHECK(openblink_vm_generation() == generation);
-    CHECK(!openblink_vm_request_reload(generation - 1));
+    uint64_t token = generation + SLOT_TEST_GENERATIONS;
+    CHECK(openblink_vm_generation() == token);
+    CHECK(!openblink_vm_request_reload(token - 1));
     const uint8_t reload[] = {1, 'L'};
     enum openblink_frame_status frame;
     fixture_storage_enter(NULL);
     CHECK(openblink_receive(openblink_generation(), reload, sizeof(reload), &frame) ==
           OPENBLINK_OK && frame == OPENBLINK_FRAME_RELOAD);
     fixture_storage_leave(NULL);
-    CHECK(openblink_vm_request_reload(generation));
+    CHECK(openblink_vm_request_reload(token));
     if (generation == 1) {
       uint32_t start = fixture_now(NULL);
       while (fixture_now(NULL) - start <= STOP_TIMEOUT) {

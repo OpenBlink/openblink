@@ -234,6 +234,8 @@ static bool create_slot_tasks(void)
     if (status == OPENBLINK_OK || status == OPENBLINK_FACTORY_DEFAULT) {
       owner.slots[i] = mrbc_create_task(owner.cfg.images[i], NULL);
       ok = owner.slots[i] != NULL && ok;
+    } else if (status != OPENBLINK_NOT_FOUND) {
+      ok = false;
     }
   }
   return ok;
