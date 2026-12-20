@@ -5,7 +5,6 @@
 #include "openblink/vm.h"
 
 #include <mrubyc.h>
-#include <mrubyc_console.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -94,8 +93,11 @@ static void unlock(void *user)
   fixture_leave(user);
 }
 
+static char console_context;
+
 static void console(void *user, int fd, const void *bytes, size_t length)
 {
+  CHECK(user == &console_context);
   CHECK(fd == 1);
   if (length == 10 && memcmp(bytes, "VM fixture", length) == 0) {
     fixture_enter(user);
@@ -195,7 +197,8 @@ void fixture_run(void)
     .console_sink = console, .register_api = register_api,
   };
   const struct openblink_config cfg = {
-    .ops = &ops, .staging = staging, .staging_capacity = sizeof(staging), .storage_ids = {1, 2},
+    .ops = &ops, .user = &console_context, .staging = staging,
+    .staging_capacity = sizeof(staging), .storage_ids = {1, 2},
   };
   const struct openblink_vm_config vm = {
     .heap = heap, .heap_size = sizeof(heap), .images = {images[0], images[1]},

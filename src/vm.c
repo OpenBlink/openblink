@@ -7,7 +7,6 @@
 
 #include <limits.h>
 #include <mrubyc.h>
-#include <mrubyc_console.h>
 
 #if MRBC_SCHEDULER_EXIT != 1 || defined(MRBC_NO_TIMER) || MAX_VM_COUNT < 3
 #error "OpenBlink needs scheduler exit, hardware ticks and at least three VM IDs"
@@ -216,10 +215,9 @@ static bool register_api(void)
   return !owner.ops->register_api || owner.ops->register_api(owner.user) == OPENBLINK_OK;
 }
 
-static void forward_console(void *user, int fd, const void *bytes, size_t length)
+static void forward_console(int fd, const void *buf, int nbytes)
 {
-  struct openblink_vm *instance = user;
-  instance->ops->console_sink(instance->user, fd, bytes, length);
+  owner.ops->console_sink(owner.user, fd, buf, (size_t)nbytes);
 }
 
 static bool create_slot_tasks(void)
@@ -257,7 +255,7 @@ enum openblink_vm_result openblink_vm_run(void)
   leave();
 
   if (owner.ops->console_sink) {
-    mrubyc_console_set_sink(forward_console, &owner);
+    mrbc_hal_set_console_sink(forward_console);
   }
   mrbc_init(owner.cfg.heap, (unsigned int)owner.cfg.heap_size);
   bool ok = register_api() && create_slot_tasks();
@@ -279,7 +277,7 @@ enum openblink_vm_result openblink_vm_run(void)
 
   unlock_holder();
   if (owner.ops->console_sink) {
-    mrubyc_console_set_sink(NULL, NULL);
+    mrbc_hal_set_console_sink(NULL);
   }
   /* mrbc_init starts the HAL timer once. Exclude that timer from queue cleanup. */
   mrbc_hal_disable_irq();
