@@ -35,7 +35,7 @@ the device timeout with its supervisor schedule and storage latency.
 The fixed, embedded Ruby control task polls on the owner every 10 ms.
 It terminates the known UX/DIY tasks through mruby/c's public API. The
 mruby/c HAL tick starts once through `mrbc_init` and is excluded during
-cleanup. Use scheduler exit, hardware ticks, at least three VM IDs, and
+cleanup. Use the mruby/c pool allocator, scheduler exit, hardware ticks, at least three VM IDs, and
 single-core execution; on ESP-IDF, a VM tick must not be shorter than the
 FreeRTOS tick. Do not start a second HAL timer. Regenerate the embedded
 Ruby headers with the commands recorded in those headers (mrbc 4.0.0).

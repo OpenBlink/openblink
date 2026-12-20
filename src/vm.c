@@ -12,6 +12,9 @@
 #if MRBC_SCHEDULER_EXIT != 1 || defined(MRBC_NO_TIMER) || MAX_VM_COUNT < 3
 #error "OpenBlink needs scheduler exit, hardware ticks and at least three VM IDs"
 #endif
+#if defined(MRBC_ALLOC_LIBC)
+#error "OpenBlink requires the mruby/c pool allocator for VM reload"
+#endif
 
 enum { CONTROL_POLL_MS = 10, MIN_VM_HEAP_SIZE = 4096 };
 
