@@ -1,0 +1,216 @@
+name: Publish OpenBlink
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Check release eligibility
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      version: ${{ steps.validate.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate tag, hold, and production policy
+        id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_NAMESPACE: ${{ vars.ESP_REGISTRY_STAGING_NAMESPACE }}
+        run: |
+          version=$(python3 tools/check_release.py "$GITHUB_REF_NAME" --publish)
+          bash .github/scripts/validate_release.sh
+          [[ "$STAGING_NAMESPACE" =~ ^[a-z0-9][a-z0-9_-]*$ ]]
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: validate
+    uses: ./.github/workflows/ci.yml # zizmor: ignore[self-repository] actionlint supports relative workflow paths
+
+  package:
+    name: Package and inspect archive
+    needs: [validate, test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Create the versioned release archive
+        id: pack
+        run: |
+          python -m pip install -r .github/registry-requirements.txt
+          compote component pack --name openblink --dest-dir dist \
+            --repository "https://github.com/$GITHUB_REPOSITORY.git" --commit-sha "$(git rev-parse HEAD)"
+          python tools/check_package.py dist/*.tgz
+          digest=$(sha256sum dist/*.tgz)
+          printf 'sha256=%s\n' "${digest%% *}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: registry-package
+          retention-days: 35
+          path: dist/*.tgz
+          if-no-files-found: error
+
+  staging:
+    name: Upload archive to Registry staging
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          path: dist
+          digest-mismatch: error
+      - name: Verify and upload the package via OIDC
+        env:
+          STAGING_NAMESPACE: ${{ vars.ESP_REGISTRY_STAGING_NAMESPACE }}
+          ARCHIVE_SHA256: ${{ needs.package.outputs.sha256 }}
+        run: |
+          archive=(dist/*.tgz)
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "${archive[0]}" | sha256sum --check
+          python -m pip install -r .github/registry-requirements.txt
+          python tools/upload_package.py --staging-namespace "$STAGING_NAMESPACE" "${archive[0]}"
+
+  staging-smoke:
+    name: Install and build staged component
+    needs: [validate, staging]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        target: [esp32, esp32s3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build with the exact staged version and production dependency floor
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          TARGET: ${{ matrix.target }}
+          STAGING_NAMESPACE: ${{ vars.ESP_REGISTRY_STAGING_NAMESPACE }}
+        run: |
+          docker run --init --rm -v "$GITHUB_WORKSPACE:/work:ro" -w /work \
+            espressif/idf:v5.5.7@sha256:aa17bee083eb2dddc80b9e42303da1b37c2339cec539fcb38ebf32c5c3e5cafe \
+            python tools/smoke_registry.py staging "$VERSION" "$TARGET" --namespace "$STAGING_NAMESPACE"
+
+  production:
+    name: Attest and publish to production Registry
+    needs: [package, staging-smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Recheck the tag, hold, and approval policy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/check_release.py "$GITHUB_REF_NAME" --publish
+          bash .github/scripts/validate_release.sh
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          path: dist
+          digest-mismatch: error
+      - name: Verify the staged archive digest
+        env:
+          ARCHIVE_SHA256: ${{ needs.package.outputs.sha256 }}
+        run: |
+          archive=(dist/*.tgz)
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "${archive[0]}" | sha256sum --check
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.tgz
+      - name: Upload the same archive via OIDC
+        run: |
+          python -m pip install -r .github/registry-requirements.txt
+          python tools/upload_package.py dist/*.tgz
+
+  production-smoke:
+    name: Install and build published component
+    needs: [validate, production]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        target: [esp32, esp32s3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify exact production Registry resolution
+        env:
+          VERSION: ${{ needs.validate.outputs.version }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          docker run --init --rm -v "$GITHUB_WORKSPACE:/work:ro" -w /work \
+            espressif/idf:v5.5.7@sha256:aa17bee083eb2dddc80b9e42303da1b37c2339cec539fcb38ebf32c5c3e5cafe \
+            python tools/smoke_registry.py production "$VERSION" "$TARGET"
+
+  github-release:
+    name: Publish GitHub release
+    needs: [package, production-smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.package.outputs.artifact }}
+          path: dist
+          digest-mismatch: error
+      - name: Publish the verified archive for the existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARCHIVE_SHA256: ${{ needs.package.outputs.sha256 }}
+        run: |
+          archive=(dist/*.tgz)
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "${archive[0]}" | sha256sum --check
+          gh release create --verify-tag --generate-notes --title "$GITHUB_REF_NAME" \
+            "$GITHUB_REF_NAME" "${archive[0]}"

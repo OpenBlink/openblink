@@ -2,6 +2,7 @@ name: CI
 
 on:
   pull_request:
+  workflow_call:
   push:
     branches: [main]
 
@@ -69,6 +70,26 @@ jobs:
           persist-credentials: false
       - name: Build ESP32 fixture
         run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/work" -w /work \
+          docker run --rm -v "$GITHUB_WORKSPACE:/work/openblink" -w /work/openblink \
             espressif/idf:v5.5.7@sha256:aa17bee083eb2dddc80b9e42303da1b37c2339cec539fcb38ebf32c5c3e5cafe \
             idf.py -C tests/sdk/esp-idf -B /tmp/openblink-esp32 -DIDF_TARGET=esp32 build
+
+  registry-package:
+    name: Core Registry archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check version consistency and package contents
+        run: |
+          python -B -m unittest discover -s tests/release
+          version=$(sed -n 's/^version: "\(.*\)"$/\1/p' idf_component.yml)
+          python tools/check_release.py "v$version"
+          python -m pip install -r .github/registry-requirements.txt
+          compote component pack --name openblink --dest-dir dist
+          python tools/check_package.py dist/*.tgz

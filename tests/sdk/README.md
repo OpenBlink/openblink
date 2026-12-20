@@ -14,10 +14,10 @@ make untrusted bytecode safe; public releases are held until the upstream fix.
 - **Existing NCS workspace:** Build the same fixture with
   `west build --no-sysbuild -b native_sim <openblink>/tests/sdk/zephyr -- -DMRUBYC_ZEPHYR_DIR=<pinned-mrubyc-zephyr>`
   in the toolchain environment, with `ZEPHYR_TOOLCHAIN_VARIANT=host`.
-- **ESP-IDF 5.5:** Place mrubyc-esp32 at
+- **ESP-IDF 5.5:** Use a checkout named `openblink` and place mrubyc-esp32 at
   `.vm-deps/mrubyc-esp32` at commit `192490e1730ab5cbf7373e28bf7df55386404c07`.
   Run `idf.py -C tests/sdk/esp-idf -B build/esp32 -DIDF_TARGET=esp32 build`.
-  The local override is only in the test app. The component manifest keeps a
+  The local overrides are only in the test app. The root component manifest keeps a
   Registry dependency; final packaging, including the fixed dependency floor,
   is deferred. Use `idf.py ... qemu` with the ESP32 emulator and look for
   `OpenBlink VM lifecycle and timeout passed`.

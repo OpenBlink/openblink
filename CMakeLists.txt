@@ -1,6 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 
 cmake_minimum_required(VERSION 3.20.0)
+if(COMMAND idf_component_register)
+  include("${CMAKE_CURRENT_LIST_DIR}/cmake/core_sources.cmake")
+  idf_component_register(SRCS ${openblink_sources} INCLUDE_DIRS include)
+  if(NOT CONFIG_FREERTOS_UNICORE)
+    message(FATAL_ERROR "OpenBlink requires single-core execution to serialize the mruby/c HAL tick")
+  endif()
+  if(CONFIG_FREERTOS_HZ AND CONFIG_MRUBYC_TICK_VALUE)
+    math(EXPR openblink_tick_product "${CONFIG_FREERTOS_HZ} * ${CONFIG_MRUBYC_TICK_VALUE}")
+    if(openblink_tick_product LESS 1000)
+      message(FATAL_ERROR "The mruby/c tick must be at least one FreeRTOS scheduler tick")
+    endif()
+  endif()
+  return()
+endif()
+
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(OpenBlink)
 

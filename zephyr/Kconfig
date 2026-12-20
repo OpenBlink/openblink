@@ -1,5 +1,6 @@
 config OPENBLINK
 	bool "OpenBlink core"
-	depends on MRUBYC && MRUBYC_SCHEDULER_EXIT
+	depends on MRUBYC && MRUBYC_SCHEDULER_EXIT && !SMP
 	help
 	  Enable the portable Blink protocol, slot manager and VM owner.
+	  Requires the mruby/c pool allocator and hardware scheduler ticks.
