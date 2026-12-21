@@ -15,7 +15,7 @@ make untrusted bytecode safe; public releases are held until the upstream fix.
   `west build --no-sysbuild -b native_sim <openblink>/tests/sdk/zephyr -- -DMRUBYC_ZEPHYR_DIR=<pinned-mrubyc-zephyr>`
   in the toolchain environment, with `ZEPHYR_TOOLCHAIN_VARIANT=host`.
 - **ESP-IDF 5.5:** Place mrubyc-esp32 at
-  `.vm-deps/mrubyc-esp32` at commit `14778d8126633256724513d75165651c7ee01ff3`.
+  `.vm-deps/mrubyc-esp32` at commit `dfc934e61ff8424ada1205a297c8a803d205b79c`.
   Run `idf.py -C tests/sdk/esp-idf -B build/esp32 -DIDF_TARGET=esp32 build`.
   The local override is only in the test app. The component manifest keeps a
   Registry dependency; final packaging, including the fixed dependency floor,
