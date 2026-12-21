@@ -65,7 +65,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: OpenBlink/mrubyc-esp32
-          ref: 6ad28bfb92a58b60763d49180f4ad658ffcdb4aa
+          ref: 14778d8126633256724513d75165651c7ee01ff3
           path: .vm-deps/mrubyc-esp32
           persist-credentials: false
       - name: Build ESP32 fixture

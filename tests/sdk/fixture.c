@@ -94,10 +94,18 @@ static void unlock(void *user)
 }
 
 static char console_context;
+static const char diagnostic[] = "VM stderr\n";
+static unsigned diagnostic_writes;
 
 static void console(void *user, int fd, const void *bytes, size_t length)
 {
   CHECK(user == &console_context);
+  if (fd == 2) {
+    CHECK(length == sizeof(diagnostic) - 1);
+    CHECK(memcmp(bytes, diagnostic, length) == 0);
+    diagnostic_writes++;
+    return;
+  }
   CHECK(fd == 1);
   if (length == 10 && memcmp(bytes, "VM fixture", length) == 0) {
     fixture_enter(user);
@@ -140,6 +148,9 @@ static enum openblink_status register_api(void *user)
   if (slot_fixture != SLOTS_WITH_DEFAULTS) {
     return OPENBLINK_OK;
   }
+  unsigned previous_diagnostics = diagnostic_writes;
+  CHECK(mrbc_hal_write(2, diagnostic, sizeof(diagnostic) - 1) == sizeof(diagnostic) - 1);
+  CHECK(diagnostic_writes == previous_diagnostics + 1);
   mrbc_class *probe = mrbc_define_class(NULL, "Probe", NULL);
   CHECK(probe);
   mrbc_define_method(NULL, probe, "done", probe_done);
