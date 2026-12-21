@@ -1,0 +1,1 @@
+idf-component-manager==3.1.3

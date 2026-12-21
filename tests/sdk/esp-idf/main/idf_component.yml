@@ -1,3 +1,5 @@
 dependencies:
+  openblink/openblink:
+    override_path: "../../../.."
   openblink/mrubyc-esp32:
     override_path: "../../../../.vm-deps/mrubyc-esp32"
