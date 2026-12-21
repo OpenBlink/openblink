@@ -1,0 +1,5 @@
+# Development component; production packaging moves to the root in PR4.
+version: "0.4.0"
+dependencies:
+  idf: ">=5.5"
+  openblink/mrubyc-esp32: "^4.0.0"

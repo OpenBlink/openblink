@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 #include "openblink/openblink.h"
+#include "openblink_internal.h"
 
 #include <string.h>
 
@@ -14,6 +15,12 @@ struct openblink_core {
 };
 
 static struct openblink_core core;
+
+const struct openblink_port_ops *openblink_core_port(void **user)
+{
+  *user = core.user;
+  return core.initialized ? &core.ops : NULL;
+}
 
 enum openblink_status openblink_init(const struct openblink_config *cfg)
 {

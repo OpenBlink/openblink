@@ -1,0 +1,10 @@
+manifest:
+  projects:
+    - name: zephyr
+      url: https://github.com/zephyrproject-rtos/zephyr
+      revision: bbbf8b30094dacd0d6830946ba206bcec8af6b0c
+      import:
+        name-allowlist: [cmsis]
+    - name: mrubyc-zephyr
+      url: https://github.com/OpenBlink/mrubyc-zephyr
+      revision: 6bbc24d6bd186b9ec691c5e6f675ed392ae74d18
