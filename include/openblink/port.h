@@ -51,7 +51,8 @@ struct openblink_port_ops {
   void (*send_response)(void *user, const char *text, size_t length);
 
   /* Optional VM hooks; not invoked by the slot or frame APIs. lock/unlock,
-   * console_sink (fd 1 bytes), and register_api belong to the VM owner task.
+   * console_sink (HAL writes to fd 1 and fd 2), and register_api belong to
+   * the VM owner task.
    * Console forwarding should not block and must not call the console HAL
    * recursively. register_api runs once per VM generation; return OK or an
    * error. reboot belongs to the port's supervisor task and requests reboot.

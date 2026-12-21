@@ -7,6 +7,11 @@
 
 #include <limits.h>
 #include <mrubyc.h>
+#if defined(__ZEPHYR__)
+#include <zephyr/sys/printk.h>
+#else
+#include <unistd.h>
+#endif
 
 #if MRBC_SCHEDULER_EXIT != 1 || defined(MRBC_NO_TIMER) || MAX_VM_COUNT < 3
 #error "OpenBlink needs scheduler exit, hardware ticks and at least three VM IDs"
@@ -217,7 +222,18 @@ static bool register_api(void)
 
 static void forward_console(int fd, const void *buf, int nbytes)
 {
-  owner.ops->console_sink(owner.user, fd, buf, (size_t)nbytes);
+  if (fd == 1 || fd == 2) {
+    owner.ops->console_sink(owner.user, fd, buf, (size_t)nbytes);
+    return;
+  }
+#if defined(__ZEPHYR__)
+  const unsigned char *bytes = buf;
+  for (int i = 0; i < nbytes; ++i) {
+    printk("%c", (int)bytes[i]);
+  }
+#else
+  (void)write(fd, buf, (size_t)nbytes);
+#endif
 }
 
 static bool create_slot_tasks(void)
@@ -255,7 +271,7 @@ enum openblink_vm_result openblink_vm_run(void)
   leave();
 
   if (owner.ops->console_sink) {
-    mrbc_hal_set_console_sink(forward_console);
+    mrbc_hal_set_write_handler(forward_console);
   }
   mrbc_init(owner.cfg.heap, (unsigned int)owner.cfg.heap_size);
   bool ok = register_api() && create_slot_tasks();
@@ -277,7 +293,7 @@ enum openblink_vm_result openblink_vm_run(void)
 
   unlock_holder();
   if (owner.ops->console_sink) {
-    mrbc_hal_set_console_sink(NULL);
+    mrbc_hal_set_write_handler(NULL);
   }
   /* mrbc_init starts the HAL timer once. Exclude that timer from queue cleanup. */
   mrbc_hal_disable_irq();

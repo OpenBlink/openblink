@@ -1,7 +1,7 @@
 # OpenBlink VM integration fixture
 
 The legacy nRF firmware still uses the root CMake build. These separate
-fixtures use mruby/c 4.0.0 with the pinned console-sink changes. Run them only
+fixtures use mruby/c 4.0.0 with the pinned HAL write handler. Run them only
 with the checked-in, trusted Ruby fixture. RITE header validation does not
 make untrusted bytecode safe; public releases are held until the upstream fix.
 
@@ -15,7 +15,7 @@ make untrusted bytecode safe; public releases are held until the upstream fix.
   `west build --no-sysbuild -b native_sim <openblink>/tests/sdk/zephyr -- -DMRUBYC_ZEPHYR_DIR=<pinned-mrubyc-zephyr>`
   in the toolchain environment, with `ZEPHYR_TOOLCHAIN_VARIANT=host`.
 - **ESP-IDF 5.5:** Place mrubyc-esp32 at
-  `.vm-deps/mrubyc-esp32` at commit `6ad28bfb92a58b60763d49180f4ad658ffcdb4aa`.
+  `.vm-deps/mrubyc-esp32` at commit `14778d8126633256724513d75165651c7ee01ff3`.
   Run `idf.py -C tests/sdk/esp-idf -B build/esp32 -DIDF_TARGET=esp32 build`.
   The local override is only in the test app. The component manifest keeps a
   Registry dependency; final packaging, including the fixed dependency floor,

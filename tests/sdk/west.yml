@@ -7,4 +7,4 @@ manifest:
         name-allowlist: [cmsis]
     - name: mrubyc-zephyr
       url: https://github.com/OpenBlink/mrubyc-zephyr
-      revision: 857e5ad9cb418f9aa73e96fb43ef31291574de33
+      revision: 1e030c3040dcf37978a21bec4174ce5f86682210
